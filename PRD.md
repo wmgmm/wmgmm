@@ -1,0 +1,212 @@
+# PRD: Our Claude Skills Repository
+
+| | |
+|---|---|
+| **Status** | Draft v0.1 |
+| **Date** | 6 December 2026 |
+| **Template** | https://github.com/anthropics/skills/tree/main |
+| **Standard** | https://agentskills.io (Agent Skills specification) |
+
+## 1. Summary
+
+We will build a Git repository that holds our own Claude skills. Each skill lives in one folder and contains a `SKILL.md` file, plus optional code and assets. The repository copies the layout of Anthropic's public skills repository and reuses much of its README text, adapted to our context.
+
+The first skill in the repository is `skill-builder`. Claude uses it to create, test and refine every later skill, so the repository can grow itself.
+
+## 2. Reference: the template website
+
+Source: https://github.com/anthropics/skills/tree/main
+
+Layout of the template at the time of writing:
+
+| Path | Purpose | We adopt it? |
+|---|---|---|
+| `README.md` | Explains skills, repository contents, disclaimer, install steps, basic skill authoring | Yes, adapted text |
+| `skills/` | One folder per skill, each with `SKILL.md` | Yes |
+| `template/SKILL.md` | Minimal starter skill: `name`, `description`, instruction heading | Yes |
+| `spec/` | Pointer to the Agent Skills specification | Yes, as a link to agentskills.io |
+| `.claude-plugin/marketplace.json` | Registers the repo as a Claude Code plugin marketplace and groups skills into plugins | Yes |
+| `THIRD_PARTY_NOTICES.md` | Licence notices for bundled third-party material | Yes, once we bundle any |
+| `.gitignore` | Standard ignores | Yes |
+
+README sections in the template, which ours will mirror: Skills, About This Repository, Disclaimer, Skill Sets, Try in Claude Code / Claude.ai / the API, Creating a Basic Skill, Partner Skills.
+
+The template's own authoring skill sits at https://github.com/anthropics/skills/tree/main/skills/skill-creator and contains `SKILL.md`, `agents/`, `assets/`, `eval-viewer/`, `references/`, `scripts/` and `LICENSE.txt` (Apache 2.0). Our `skill-builder` takes its workflow from that skill.
+
+## 3. Goals
+
+1. One repository holds all our skills, with code and assets versioned beside the instructions.
+2. Anyone on the team installs our skills in Claude Code with two commands.
+3. Claude builds and refines new skills in this repository by following `skill-builder`.
+4. Every skill passes the same structure checks before merge.
+
+## 4. Out of scope for v1
+
+- Publishing skills to a public marketplace or to partners.
+- Automated upload to Claude.ai or the Claude API. Authors upload by hand in v1.
+- A hosted eval dashboard. Evals run on the author's machine.
+
+## 5. Users
+
+| User | Need |
+|---|---|
+| Skill author (us) | Start a new skill from a template, test it, refine it |
+| Claude | Clear instructions and scripts for building skills in this repository's conventions |
+| Team member | Install and use finished skills with no knowledge of the internals |
+
+## 6. Target repository structure
+
+```
+.
+├── README.md                      # adapted from the template README
+├── PRD.md                         # this document
+├── LICENSE                        # see open question 3
+├── THIRD_PARTY_NOTICES.md
+├── .gitignore
+├── .claude-plugin/
+│   └── marketplace.json           # marketplace name + plugin groups
+├── spec/
+│   └── README.md                  # link to agentskills.io
+├── template/
+│   └── SKILL.md                   # starter skill
+└── skills/
+    └── skill-builder/             # first skill
+        ├── SKILL.md
+        ├── references/            # conventions, checklist, schemas
+        ├── scripts/               # scaffold, validate, package
+        ├── agents/                # grader prompt for evals
+        ├── assets/                # starter files the scaffold copies
+        └── evals/
+            └── evals.json         # test prompts for this skill
+```
+
+Anatomy of every skill folder:
+
+| Item | Required | Rule |
+|---|---|---|
+| `SKILL.md` | Yes | YAML frontmatter with `name` and `description`, then Markdown instructions |
+| `name` | Yes | Lowercase, hyphens, matches the folder name |
+| `description` | Yes | States the task the skill performs and the situations that should trigger it |
+| `scripts/` | No | Executable code Claude runs |
+| `references/` | No | Longer documents Claude reads on demand |
+| `assets/` | No | Files used in output: templates, images, fonts |
+| `evals/evals.json` | Yes for our skills | Test prompts with expected outcomes |
+
+## 7. Requirements
+
+### R1. Repository scaffold
+Create the structure in section 6. Keep the existing profile content safe (see open question 1).
+
+### R2. README
+Mirror the template's section order. Reuse its explanatory text on skills, the disclaimer and the basic authoring guide, reworded to name our repository and our marketplace. Credit the source with a link to https://github.com/anthropics/skills. Add a table listing each skill with a one-line purpose.
+
+### R3. Template skill
+`template/SKILL.md` contains frontmatter with a placeholder `name` and `description`, plus a heading for instructions. It matches the template repository's starter file.
+
+### R4. Marketplace manifest
+`.claude-plugin/marketplace.json` declares one marketplace and one plugin to begin with. Install flow for the team:
+
+```
+/plugin marketplace add <owner>/<repo>
+/plugin install <plugin-name>@<marketplace-name>
+```
+
+Each new skill adds its path to a plugin's `skills` array.
+
+### R5. `skill-builder` skill
+See section 8.
+
+### R6. Validation
+A script, `skills/skill-builder/scripts/validate_skill.py`, checks any skill folder:
+
+- `SKILL.md` exists and its frontmatter parses.
+- `name` is lowercase with hyphens and equals the folder name.
+- `description` exists and stays under 1,024 characters.
+- `SKILL.md` body stays under 500 lines, with longer material moved to `references/`.
+- Every file path mentioned in `SKILL.md` exists.
+- `marketplace.json` lists the skill.
+
+A GitHub Actions workflow runs the validator on every pull request.
+
+### R7. Conventions
+- UK English in all skill text.
+- One skill per folder, one purpose per skill.
+- Scripts run on Ubuntu with Python 3 and Bash, with no undeclared dependencies.
+- No secrets, credentials or personal data in any skill.
+
+## 8. The `skill-builder` skill
+
+### Purpose
+Guide Claude through creating a new skill in this repository, or improving one that exists, and prove with evals that the skill helps.
+
+### Name
+`skill-builder`. Anthropic ships a skill called `skill-creator`. Two installed skills with near-identical descriptions compete for the same requests, so ours carries a distinct name and a description scoped to this repository.
+
+### Workflow the skill instructs
+
+1. **Capture intent.** Ask the author for the task, the trigger situations, the expected output and two or three example requests.
+2. **Scaffold.** Run `scripts/new_skill.py <name>` to copy `template/` into `skills/<name>/` and register the skill in `marketplace.json`.
+3. **Write `SKILL.md`.** Follow `references/writing-guide.md`: explain the reasoning behind each instruction, keep the body short, move detail into `references/`, put repeatable steps into `scripts/`.
+4. **Write evals.** Save three to five realistic test prompts with expected outcomes in `evals/evals.json`.
+5. **Run evals.** For each prompt, run one subagent with the skill and one baseline without it. Grade both with `agents/grader.md`.
+6. **Review and refine.** Show the author the paired results. Revise the skill from their feedback. Repeat steps 5 and 6 until the skill beats the baseline on every prompt.
+7. **Tune the description.** Test the description against a set of should-trigger and should-not-trigger queries and revise it.
+8. **Validate and commit.** Run `scripts/validate_skill.py`, update the README skill table, commit.
+
+### Contents
+
+| File | Role |
+|---|---|
+| `SKILL.md` | The workflow above |
+| `references/writing-guide.md` | How to write instructions and descriptions |
+| `references/repo-conventions.md` | Section 7 rules in checklist form |
+| `references/schemas.md` | JSON shape of `evals.json` and grading output |
+| `scripts/new_skill.py` | Scaffold and register a skill |
+| `scripts/validate_skill.py` | Structure checks from R6 |
+| `scripts/package_skill.py` | Zip a skill into a `.skill` file for upload to Claude.ai |
+| `agents/grader.md` | Prompt for the grading subagent |
+| `evals/evals.json` | Evals for `skill-builder` itself |
+
+### LLM background that shapes this design
+
+Skills rely on **progressive disclosure**, which protects the model's context window:
+
+1. At session start Claude sees the `name` and `description` of each installed skill, roughly 100 tokens per skill.
+2. Claude loads the `SKILL.md` body after it judges the description relevant to the request.
+3. Claude reads `references/` files and runs `scripts/` at the point the instructions call for them.
+
+Two consequences follow. The description does the work of a classifier prompt: Claude decides from that text alone to load the skill or pass over it, so step 7 of the workflow tests it like any other classifier, against positive and negative examples. A short `SKILL.md` body also costs fewer tokens on every use and leaves more context for the task, hence the 500-line limit in R6.
+
+## 9. Delivery phases
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| 1 | Scaffold, README, template, marketplace manifest, licence | `/plugin marketplace add` succeeds against the repo |
+| 2 | `skill-builder` with scripts, references and its own evals | Claude creates a toy skill end to end by following it |
+| 3 | Validator in CI | A pull request with a broken skill fails the check |
+| 4 | First real skill, built with `skill-builder` | Skill beats its baseline on all evals and a team member installs it |
+
+## 10. Acceptance criteria
+
+- Repository layout matches section 6.
+- README links to https://github.com/anthropics/skills and mirrors its section order.
+- `validate_skill.py` passes on `skill-builder` and on `template/`.
+- A fresh Claude Code session installs the plugin and triggers `skill-builder` from the prompt "create a new skill for this repo".
+- The first real skill arrives through the `skill-builder` workflow with no manual scaffolding.
+
+## 11. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Template repository changes structure | Record the commit we copied from in the README; review each quarter |
+| Our skill and Anthropic's `skill-creator` both trigger | Distinct name, repo-scoped description, trigger evals in step 7 |
+| Reused README text lacks a clear licence (the template has no top-level licence file; individual skills carry Apache 2.0) | Reword in our own voice, credit the source, keep any copied Apache 2.0 files with their `LICENSE.txt` and a notice entry |
+| Skills grow long and waste context | 500-line limit enforced by the validator |
+
+## 12. Open questions
+
+1. **Repository home.** `wmgmm/wmgmm` is a GitHub profile repository, so its `README.md` renders on the profile page. Replacing that README with skills documentation changes the public profile. Recommendation: create a dedicated repository, for example `wmgmm/skills`, and leave the profile intact.
+2. **Visibility.** Public or private? A private repository limits marketplace installs to accounts with access.
+3. **Licence.** Apache 2.0 matches the template. Confirm, or name another.
+4. **First real skill.** Name the skill we add after `skill-builder`, so phase 4 has a target.
+5. **Fork or fresh build.** Copy Anthropic's `skill-creator` (Apache 2.0, with attribution) and adapt it, or write `skill-builder` fresh from this PRD? Recommendation: copy and adapt, since its eval scripts and viewer save us the most work.
