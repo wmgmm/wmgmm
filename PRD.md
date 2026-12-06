@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.1 |
+| **Status** | Draft v0.2 |
 | **Date** | 6 December 2026 |
 | **Template** | https://github.com/anthropics/skills/tree/main |
 | **Standard** | https://agentskills.io (Agent Skills specification) |
@@ -36,13 +36,13 @@ The template's own authoring skill sits at https://github.com/anthropics/skills/
 ## 3. Goals
 
 1. One repository holds all our skills, with code and assets versioned beside the instructions.
-2. Anyone on the team installs our skills in Claude Code with two commands.
+2. Anyone installs our skills from our Claude Code plugin marketplace with two commands. The repository is public so the marketplace works for people outside the team.
 3. Claude builds and refines new skills in this repository by following `skill-builder`.
 4. Every skill passes the same structure checks before merge.
 
 ## 4. Out of scope for v1
 
-- Publishing skills to a public marketplace or to partners.
+- Listing our skills in third-party marketplaces or directories. Our own marketplace is in scope (R4).
 - Automated upload to Claude.ai or the Claude API. Authors upload by hand in v1.
 - A hosted eval dashboard. Evals run on the author's machine.
 
@@ -52,7 +52,7 @@ The template's own authoring skill sits at https://github.com/anthropics/skills/
 |---|---|
 | Skill author (us) | Start a new skill from a template, test it, refine it |
 | Claude | Clear instructions and scripts for building skills in this repository's conventions |
-| Team member | Install and use finished skills with no knowledge of the internals |
+| Team member or member of the public | Browse the marketplace, read a plain-language description, install and use a skill with no knowledge of the internals |
 
 ## 6. Target repository structure
 
@@ -104,7 +104,7 @@ Mirror the template's section order. Reuse its explanatory text on skills, the d
 `template/SKILL.md` contains frontmatter with a placeholder `name` and `description`, plus a heading for instructions. It matches the template repository's starter file.
 
 ### R4. Marketplace manifest
-`.claude-plugin/marketplace.json` declares one marketplace and one plugin to begin with. Install flow for the team:
+`.claude-plugin/marketplace.json` declares one public marketplace and one plugin to begin with. Install flow for anyone:
 
 ```
 /plugin marketplace add <owner>/<repo>
@@ -112,6 +112,8 @@ Mirror the template's section order. Reuse its explanatory text on skills, the d
 ```
 
 Each new skill adds its path to a plugin's `skills` array.
+
+The README carries the same two commands under a heading "Install from the marketplace", plus a table of plugins with a friendly description of each. The marketplace `owner` field names `wmgmm`.
 
 ### R5. `skill-builder` skill
 See section 8.
@@ -128,7 +130,23 @@ A script, `skills/skill-builder/scripts/validate_skill.py`, checks any skill fol
 
 A GitHub Actions workflow runs the validator on every pull request.
 
-### R7. Conventions
+### R7. User-friendly descriptions
+People read descriptions in two places, and Claude reads one of them too.
+
+| Text | Reader | Style |
+|---|---|---|
+| Plugin `description` in `marketplace.json` | A person browsing the marketplace | One plain sentence on the benefit. No jargon, no file formats, no trigger lists |
+| README skill table | A person browsing GitHub | One plain sentence, plus one example request in quotes |
+| Skill `description` in `SKILL.md` | Claude first, people second | Sentence one: the benefit in plain language. Sentence two: "Use this when you ask to ..." with everyday phrasings |
+
+Example skill description: "Turns meeting notes into a tidy action list with owners and dates. Use this when you ask to summarise a meeting, pull out actions or write up minutes."
+
+The second sentence keeps the trigger phrases Claude needs, written as requests a person would type. `skill-builder` drafts all three texts and step 7 of its workflow tests the skill description for both triggering accuracy and readability.
+
+### R8. Commit identity
+Every commit carries `wmgmm` as author and committer, using the identity on the repository's existing commits. Commits carry no co-author trailers. `skill-builder` instructs Claude to check `git config user.name` and `user.email` before its first commit.
+
+### R9. Conventions
 - UK English in all skill text.
 - One skill per folder, one purpose per skill.
 - Scripts run on Ubuntu with Python 3 and Bash, with no undeclared dependencies.
@@ -151,7 +169,7 @@ Guide Claude through creating a new skill in this repository, or improving one t
 5. **Run evals.** For each prompt, run one subagent with the skill and one baseline without it. Grade both with `agents/grader.md`.
 6. **Review and refine.** Show the author the paired results. Revise the skill from their feedback. Repeat steps 5 and 6 until the skill beats the baseline on every prompt.
 7. **Tune the description.** Test the description against a set of should-trigger and should-not-trigger queries and revise it.
-8. **Validate and commit.** Run `scripts/validate_skill.py`, update the README skill table, commit.
+8. **Validate and commit.** Run `scripts/validate_skill.py`, update the README skill table and the marketplace description, commit as `wmgmm` (R8).
 
 ### Contents
 
@@ -159,7 +177,7 @@ Guide Claude through creating a new skill in this repository, or improving one t
 |---|---|
 | `SKILL.md` | The workflow above |
 | `references/writing-guide.md` | How to write instructions and descriptions |
-| `references/repo-conventions.md` | Section 7 rules in checklist form |
+| `references/repo-conventions.md` | R7, R8 and R9 rules in checklist form |
 | `references/schemas.md` | JSON shape of `evals.json` and grading output |
 | `scripts/new_skill.py` | Scaffold and register a skill |
 | `scripts/validate_skill.py` | Structure checks from R6 |
@@ -191,6 +209,9 @@ Two consequences follow. The description does the work of a classifier prompt: C
 - Repository layout matches section 6.
 - README links to https://github.com/anthropics/skills and mirrors its section order.
 - `validate_skill.py` passes on `skill-builder` and on `template/`.
+- A person with no access rights to our account adds the marketplace and installs the plugin.
+- Every plugin and skill description meets R7.
+- `git log` shows `wmgmm` as author of every new commit.
 - A fresh Claude Code session installs the plugin and triggers `skill-builder` from the prompt "create a new skill for this repo".
 - The first real skill arrives through the `skill-builder` workflow with no manual scaffolding.
 
@@ -205,8 +226,8 @@ Two consequences follow. The description does the work of a classifier prompt: C
 
 ## 12. Open questions
 
-1. **Repository home.** `wmgmm/wmgmm` is a GitHub profile repository, so its `README.md` renders on the profile page. Replacing that README with skills documentation changes the public profile. Recommendation: create a dedicated repository, for example `wmgmm/skills`, and leave the profile intact.
-2. **Visibility.** Public or private? A private repository limits marketplace installs to accounts with access.
+1. **Repository home.** `wmgmm/wmgmm` is a GitHub profile repository, so its `README.md` renders on the profile page. Replacing that README with skills documentation changes the public profile. Recommendation: create a dedicated repository, for example `wmgmm/skills`, and leave the profile intact. Marketplace users then type `/plugin marketplace add wmgmm/skills`, which reads better than `wmgmm/wmgmm`.
+2. **Visibility.** Decided: public, so anyone installs from the marketplace.
 3. **Licence.** Apache 2.0 matches the template. Confirm, or name another.
 4. **First real skill.** Name the skill we add after `skill-builder`, so phase 4 has a target.
 5. **Fork or fresh build.** Copy Anthropic's `skill-creator` (Apache 2.0, with attribution) and adapt it, or write `skill-builder` fresh from this PRD? Recommendation: copy and adapt, since its eval scripts and viewer save us the most work.
